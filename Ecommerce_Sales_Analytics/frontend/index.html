@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Commerce Sales Analytics Dashboard</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">EA</div>
+        <div>
+          <h1>E-Commerce Sales Analytics</h1>
+          <p class="subtitle" id="dataset-subtitle">
+            Full 12-column analytical pipeline &amp; interactive executive dashboard
+          </p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span class="status-pill" id="dataset-status-pill">Checking dataset...</span>
+        <label class="btn btn-primary upload-label" for="csv-upload-input">
+          Upload CSV
+        </label>
+        <input type="file" id="csv-upload-input" accept=".csv" hidden />
+        <button class="btn btn-secondary" id="run-pipeline-btn" type="button">
+          Run Pipeline
+        </button>
+        <button class="btn btn-secondary" id="generate-reports-btn" type="button">
+          Generate Reports
+        </button>
+        <button class="btn btn-outline" id="export-csv-btn" type="button">
+          Export Filtered CSV
+        </button>
+      </div>
+    </header>
+
+    <!-- Dataset Missing / Upload Empty State Banner -->
+    <section class="empty-state-card hidden" id="empty-state-panel">
+      <div class="empty-state-content">
+        <h2>Waiting for E-Commerce Dataset</h2>
+        <p>
+          No CSV file has been loaded yet. Add your 5,000-row, 12-column dataset in one of two ways:
+        </p>
+        <ol>
+          <li>
+            Copy your file to
+            <code>Ecommerce_Sales_Analytics/dataset/raw/ecommerce_sales_analytics.csv</code>
+            and click <strong>Run Pipeline</strong>.
+          </li>
+          <li>
+            Or click <strong>Upload CSV</strong> above to upload and preprocess your dataset directly.
+          </li>
+        </ol>
+        <div class="schema-chips" id="expected-schema-chips"></div>
+      </div>
+    </section>
+
+    <!-- Toast / Feedback Banner -->
+    <div class="toast hidden" id="status-toast" role="status"></div>
+
+    <!-- Main Dashboard Content -->
+    <main id="dashboard-main" class="hidden">
+      <!-- Filter Bar -->
+      <section class="filter-bar card">
+        <div class="filter-group">
+          <label for="filter-category">Product Category</label>
+          <select id="filter-category">
+            <option value="All">All Categories</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-region">Region</label>
+          <select id="filter-region">
+            <option value="All">All Regions</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-payment">Payment Method</label>
+          <select id="filter-payment">
+            <option value="All">All Methods</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filter-start-date">Start Date</label>
+          <input type="date" id="filter-start-date" />
+        </div>
+        <div class="filter-group">
+          <label for="filter-end-date">End Date</label>
+          <input type="date" id="filter-end-date" />
+        </div>
+        <div class="filter-actions">
+          <button class="btn btn-primary" id="apply-filters-btn" type="button">Apply</button>
+          <button class="btn btn-outline" id="reset-filters-btn" type="button">Reset</button>
+        </div>
+      </section>
+
+      <!-- KPI Grid -->
+      <section class="kpi-grid">
+        <article class="kpi-card card">
+          <span class="kpi-label">Total Revenue</span>
+          <strong class="kpi-value" id="kpi-total-revenue">$0.00</strong>
+          <span class="kpi-meta" id="kpi-record-count">0 records analyzed</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Total Orders</span>
+          <strong class="kpi-value" id="kpi-total-orders">0</strong>
+          <span class="kpi-meta" id="kpi-units-sold">0 units sold</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Avg Order Value</span>
+          <strong class="kpi-value" id="kpi-aov">$0.00</strong>
+          <span class="kpi-meta" id="kpi-unique-customers">0 unique customers</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Repeat Purchase Rate</span>
+          <strong class="kpi-value" id="kpi-repeat-rate">0%</strong>
+          <span class="kpi-meta" id="kpi-clv">Avg CLV: $0.00</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Avg Discount</span>
+          <strong class="kpi-value" id="kpi-avg-discount">0%</strong>
+          <span class="kpi-meta">Across filtered orders</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Avg Delivery Time</span>
+          <strong class="kpi-value" id="kpi-avg-delivery">0 days</strong>
+          <span class="kpi-meta" id="kpi-ontime-rate">On-time (&le;5d): 0%</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Avg Customer Rating</span>
+          <strong class="kpi-value" id="kpi-avg-rating">0.00 / 5</strong>
+          <span class="kpi-meta" id="kpi-delivery-corr">Delivery corr: 0.00</span>
+        </article>
+        <article class="kpi-card card">
+          <span class="kpi-label">Columns Retained</span>
+          <strong class="kpi-value" id="kpi-columns-count">12</strong>
+          <span class="kpi-meta">Full schema preserved</span>
+        </article>
+      </section>
+
+      <!-- Charts Grid -->
+      <section class="charts-grid">
+        <article class="card chart-card chart-wide">
+          <div class="card-header">
+            <h3>Monthly Revenue &amp; Order Trend</h3>
+            <span class="card-tag">Time Series</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="monthlyTrendChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <h3>Revenue by Product Category</h3>
+            <span class="card-tag">Category Mix</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="categoryRevenueChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <h3>Regional Revenue &amp; Avg Order Value</h3>
+            <span class="card-tag">Geography</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="regionalRevenueChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <h3>Payment Method Share</h3>
+            <span class="card-tag">Checkout</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="paymentMethodChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <h3>Delivery Speed Tiers &amp; Customer Rating</h3>
+            <span class="card-tag">Logistics SLA</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="deliveryRatingChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <h3>Discount Bracket Impact</h3>
+            <span class="card-tag">Promotions</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="discountImpactChart"></canvas>
+          </div>
+        </article>
+
+        <article class="card chart-card">
+          <div class="card-header">
+            <h3>Customer Rating Distribution</h3>
+            <span class="card-tag">Satisfaction</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="ratingDistChart"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <!-- Domain Breakdown Tables -->
+      <section class="tables-grid">
+        <article class="card table-card">
+          <div class="card-header">
+            <h3>Category Performance Summary</h3>
+            <span class="card-tag">All Records</span>
+          </div>
+          <div class="table-scroll">
+            <table id="category-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Orders</th>
+                  <th>Units</th>
+                  <th>Avg Price</th>
+                  <th>Avg Disc %</th>
+                  <th>Avg Rating</th>
+                  <th>Revenue</th>
+                  <th>Share</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card table-card">
+          <div class="card-header">
+            <h3>Top 10 Customers by Revenue</h3>
+            <span class="card-tag">VIP Segment</span>
+          </div>
+          <div class="table-scroll">
+            <table id="top-customers-table">
+              <thead>
+                <tr>
+                  <th>Customer ID</th>
+                  <th>Orders</th>
+                  <th>Units</th>
+                  <th>Avg Rating</th>
+                  <th>Total Revenue</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- 10-Row Sample Preview & Full Paginated Browser (All 12 Columns) -->
+      <section class="card table-card">
+        <div class="card-header preview-header">
+          <div>
+            <h3 id="records-table-title">Sample Preview (First 10 Rows — All 12 Columns Retained)</h3>
+            <p class="table-caption" id="records-table-caption">
+              Showing 10 sample rows for quick inspection; all KPIs and charts above aggregate 100% of filtered records.
+            </p>
+          </div>
+          <div class="view-toggle">
+            <button class="btn btn-sm btn-primary" id="mode-preview-btn" type="button">
+              10-Row Preview
+            </button>
+            <button class="btn btn-sm btn-outline" id="mode-browse-btn" type="button">
+              Browse All Records
+            </button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table id="records-table">
+            <thead>
+              <tr>
+                <th>order_id</th>
+                <th>order_date</th>
+                <th>customer_id</th>
+                <th>product_category</th>
+                <th>region</th>
+                <th>quantity</th>
+                <th>unit_price</th>
+                <th>discount</th>
+                <th>payment_method</th>
+                <th>delivery_days</th>
+                <th>customer_rating</th>
+                <th>revenue</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="pagination-bar hidden" id="pagination-bar">
+          <button class="btn btn-sm btn-outline" id="prev-page-btn" type="button">Previous</button>
+          <span id="page-indicator">Page 1 of 1</span>
+          <button class="btn btn-sm btn-outline" id="next-page-btn" type="button">Next</button>
+        </div>
+      </section>
+
+      <!-- Milestone 3: Preprocessing & Outlier Investigation Audit -->
+      <section class="card table-card">
+        <div class="card-header">
+          <div>
+            <h3>Data Quality, Outlier Investigation &amp; Feature Engineering</h3>
+            <p class="table-caption" id="preprocessing-summary-caption">
+              IQR &amp; Z-score audit across numeric fields and derived analytical features.
+            </p>
+          </div>
+          <span class="card-tag">Milestone 3 Audit</span>
+        </div>
+        <div class="table-scroll">
+          <table id="outlier-audit-table">
+            <thead>
+              <tr>
+                <th>Column</th>
+                <th>Min</th>
+                <th>Q1</th>
+                <th>Median</th>
+                <th>Q3</th>
+                <th>Max</th>
+                <th>IQR Bounds</th>
+                <th>IQR Outliers</th>
+                <th>|Z| &gt; 3</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="schema-chips" id="engineered-features-chips"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="js/filters.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/dashboard.js"></script>
+</body>
+</html>

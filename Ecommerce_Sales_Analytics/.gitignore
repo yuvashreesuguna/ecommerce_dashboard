@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+*.egg-info/
+dist/
+build/
+
+# Environment & Secrets
+.env
+.env.local
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Logs & temporary files
+*.log
+tmp/
+.pytest_cache/
+
+# Optional generated data / artifacts (keep raw/processed directory structure)
+dataset/raw/*.csv
+dataset/processed/*.csv
+reports/charts/*.png
